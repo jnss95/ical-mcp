@@ -7,7 +7,6 @@ A modern Model Context Protocol (MCP) server for managing iCalendar files. This 
 - **Load calendars** from:
   - Local files (`.ics`)
   - HTTP/HTTPS URLs
-  - Raw iCal strings
 - **Query events** with filters for:
   - Date ranges
   - Search text (summary, description, location)
@@ -51,18 +50,25 @@ npm start
 
 ### Environment Variables
 
-You can pre-configure calendars using environment variables:
+Calendars are configured using environment variables at startup:
 
 | Variable | Description |
 |----------|-------------|
-| `ICAL_URL` | URL to an iCal calendar (http/https) |
-| `ICAL_FILE` | Path to a local .ics file |
-| `ICAL_ALIAS` | Alias for the calendar (default: "default") |
-| `ICAL_CALENDARS` | JSON array for multiple calendars |
+| `CALENDAR_LINK` | URL or path to a calendar (id defaults to "default") |
+| `CALENDAR_LINK_{id}` | URL or path to a calendar with custom id |
 
-**Multiple calendars example:**
+**Examples:**
+
+Single calendar (id defaults to "default"):
 ```bash
-ICAL_CALENDARS='[{"alias":"work","source":"https://example.com/work.ics"},{"alias":"personal","source":"/path/to/personal.ics"}]'
+CALENDAR_LINK=https://example.com/calendar.ics
+```
+
+Multiple calendars with custom IDs:
+```bash
+CALENDAR_LINK_work=https://example.com/work.ics
+CALENDAR_LINK_personal=/path/to/personal.ics
+CALENDAR_LINK_holidays=https://example.com/holidays.ics
 ```
 
 ### VS Code MCP Configuration
@@ -77,7 +83,25 @@ Add to your VS Code settings (`.vscode/mcp.json`):
       "command": "npx",
       "args": ["@jnss95/ical-mcp"],
       "env": {
-        "ICAL_URL": "https://example.com/your-calendar.ics"
+        "CALENDAR_LINK": "https://example.com/your-calendar.ics"
+      }
+    }
+  }
+}
+```
+
+With multiple calendars:
+
+```json
+{
+  "servers": {
+    "ical": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["@jnss95/ical-mcp"],
+      "env": {
+        "CALENDAR_LINK_work": "https://example.com/work.ics",
+        "CALENDAR_LINK_personal": "/path/to/personal.ics"
       }
     }
   }
@@ -95,7 +119,7 @@ Add to your Claude Desktop config (`~/Library/Application Support/Claude/claude_
       "command": "npx",
       "args": ["@jnss95/ical-mcp"],
       "env": {
-        "ICAL_URL": "https://example.com/your-calendar.ics"
+        "CALENDAR_LINK": "https://example.com/your-calendar.ics"
       }
     }
   }
@@ -108,11 +132,7 @@ Add to your Claude Desktop config (`~/Library/Application Support/Claude/claude_
 
 | Tool | Description |
 |------|-------------|
-| `load_calendar` | Load a calendar from a file path or URL |
-| `create_calendar` | Create a new empty calendar file |
-| `list_loaded_calendars` | List all currently loaded calendars |
-| `unload_calendar` | Unload a calendar from memory |
-| `export_calendar` | Export calendar as iCal string |
+| `list_calendars` | List all loaded calendars |
 | `get_calendar_info` | Get metadata about a loaded calendar |
 
 ### Event Operations
@@ -128,15 +148,12 @@ Add to your Claude Desktop config (`~/Library/Application Support/Claude/claude_
 
 ## Tool Examples
 
-### Load a Calendar
+### List Calendars
 
 ```json
 {
-  "tool": "load_calendar",
-  "arguments": {
-    "source": "/path/to/calendar.ics",
-    "alias": "work"
-  }
+  "tool": "list_calendars",
+  "arguments": {}
 }
 ```
 

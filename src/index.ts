@@ -6,7 +6,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { Calendar, loadCalendar, saveCalendar, createCalendarFile } from './calendar/index.js';
+import { Calendar, loadCalendar, saveCalendar } from './calendar/index.js';
 import type { CreateEventOptions, UpdateEventOptions, QueryEventsOptions } from './types/index.js';
 
 // Store loaded calendars in memory
@@ -31,92 +31,33 @@ export function createServer(): McpServer {
  * Register all calendar tools with the MCP server
  */
 function registerTools(server: McpServer): void {
-  // Tool: Load Calendar
+  // Tool: List Loaded Calendars
   server.tool(
-    'load_calendar',
-    'Load a calendar from a file path or URL. The calendar will be stored in memory and can be referenced by the provided ID.',
-    {
-      calendarId: z.string().describe('A unique identifier for this calendar (used to reference it in other operations)'),
-      source: z.string().describe('File path or HTTP/HTTPS URL to the iCal file'),
-    },
-    async (args: { calendarId: string; source: string }) => {
-      try {
-        const calendar = await loadCalendar(args.source);
-        calendars.set(args.calendarId, calendar);
-        const metadata = calendar.getMetadata();
+    'list_calendars',
+    'List all currently loaded calendars.',
+    {},
+    async () => {
+      const calendarList = Array.from(calendars.entries()).map(([id, calendar]) => ({
+        id,
+        metadata: calendar.getMetadata(),
+        source: {
+          type: calendar.getSource().type,
+          writable: calendar.getSource().writable,
+        },
+      }));
 
-        return {
-          content: [
-            {
-              type: 'text' as const,
-              text: JSON.stringify({
-                success: true,
-                calendarId: args.calendarId,
-                metadata,
-                message: `Calendar loaded successfully with ${metadata.eventCount} events`,
-              }, null, 2),
-            },
-          ],
-        };
-      } catch (error) {
-        return {
-          content: [
-            {
-              type: 'text' as const,
-              text: JSON.stringify({
-                success: false,
-                error: error instanceof Error ? error.message : 'Unknown error',
-              }, null, 2),
-            },
-          ],
-          isError: true,
-        };
-      }
-    }
-  );
-
-  // Tool: Create Calendar
-  server.tool(
-    'create_calendar',
-    'Create a new empty calendar file at the specified path.',
-    {
-      calendarId: z.string().describe('A unique identifier for this calendar'),
-      filePath: z.string().describe('File path where the calendar will be created'),
-      name: z.string().optional().describe('Optional name for the calendar'),
-      timezone: z.string().optional().describe('Optional timezone (e.g., "America/New_York")'),
-    },
-    async (args: { calendarId: string; filePath: string; name?: string; timezone?: string }) => {
-      try {
-        const calendar = await createCalendarFile(args.filePath, { name: args.name, timezone: args.timezone });
-        calendars.set(args.calendarId, calendar);
-
-        return {
-          content: [
-            {
-              type: 'text' as const,
-              text: JSON.stringify({
-                success: true,
-                calendarId: args.calendarId,
-                filePath: args.filePath,
-                message: 'Calendar created successfully',
-              }, null, 2),
-            },
-          ],
-        };
-      } catch (error) {
-        return {
-          content: [
-            {
-              type: 'text' as const,
-              text: JSON.stringify({
-                success: false,
-                error: error instanceof Error ? error.message : 'Unknown error',
-              }, null, 2),
-            },
-          ],
-          isError: true,
-        };
-      }
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text: JSON.stringify({
+              success: true,
+              calendars: calendarList,
+              count: calendarList.length,
+            }, null, 2),
+          },
+        ],
+      };
     }
   );
 
@@ -136,7 +77,7 @@ function registerTools(server: McpServer): void {
               type: 'text' as const,
               text: JSON.stringify({
                 success: false,
-                error: `Calendar "${args.calendarId}" not found. Load it first using load_calendar.`,
+                error: `Calendar "${args.calendarId}" not found. Use list_calendars to see available calendars.`,
               }, null, 2),
             },
           ],
@@ -660,160 +601,49 @@ function registerTools(server: McpServer): void {
       }
     }
   );
-
-  // Tool: List Loaded Calendars
-  server.tool(
-    'list_loaded_calendars',
-    'List all currently loaded calendars.',
-    {},
-    async () => {
-      const calendarList = Array.from(calendars.entries()).map(([id, calendar]) => ({
-        id,
-        metadata: calendar.getMetadata(),
-        source: {
-          type: calendar.getSource().type,
-          writable: calendar.getSource().writable,
-        },
-      }));
-
-      return {
-        content: [
-          {
-            type: 'text' as const,
-            text: JSON.stringify({
-              success: true,
-              calendars: calendarList,
-              count: calendarList.length,
-            }, null, 2),
-          },
-        ],
-      };
-    }
-  );
-
-  // Tool: Unload Calendar
-  server.tool(
-    'unload_calendar',
-    'Unload a calendar from memory.',
-    {
-      calendarId: z.string().describe('The calendar identifier to unload'),
-    },
-    async (args: { calendarId: string }) => {
-      if (!calendars.has(args.calendarId)) {
-        return {
-          content: [
-            {
-              type: 'text' as const,
-              text: JSON.stringify({
-                success: false,
-                error: `Calendar "${args.calendarId}" not found`,
-              }, null, 2),
-            },
-          ],
-          isError: true,
-        };
-      }
-
-      calendars.delete(args.calendarId);
-
-      return {
-        content: [
-          {
-            type: 'text' as const,
-            text: JSON.stringify({
-              success: true,
-              message: `Calendar "${args.calendarId}" unloaded successfully`,
-            }, null, 2),
-          },
-        ],
-      };
-    }
-  );
-
-  // Tool: Export Calendar
-  server.tool(
-    'export_calendar',
-    'Export a calendar as iCal format string.',
-    {
-      calendarId: z.string().describe('The calendar identifier'),
-    },
-    async (args: { calendarId: string }) => {
-      const calendar = calendars.get(args.calendarId);
-      if (!calendar) {
-        return {
-          content: [
-            {
-              type: 'text' as const,
-              text: JSON.stringify({
-                success: false,
-                error: `Calendar "${args.calendarId}" not found`,
-              }, null, 2),
-            },
-          ],
-          isError: true,
-        };
-      }
-
-      return {
-        content: [
-          {
-            type: 'text' as const,
-            text: calendar.toString(),
-          },
-        ],
-      };
-    }
-  );
 }
 
 /**
  * Load calendars from environment variables
- * Supports ICAL_URL, ICAL_FILE, or ICAL_CALENDARS (JSON array)
+ * Format: CALENDAR_LINK for single calendar (id defaults to "default")
+ *         CALENDAR_LINK_{id} for multiple calendars with custom IDs
+ * Example:
+ *   CALENDAR_LINK=https://example.com/calendar.ics (id: "default")
+ *   CALENDAR_LINK_work=https://example.com/work.ics (id: "work")
+ *   CALENDAR_LINK_personal=/path/to/personal.ics (id: "personal")
  */
 async function loadCalendarsFromEnv(): Promise<void> {
-  // Single calendar from URL
-  const icalUrl = process.env.ICAL_URL;
-  if (icalUrl) {
-    try {
-      const calendar = await loadCalendar(icalUrl);
-      const alias = process.env.ICAL_ALIAS || 'default';
-      calendars.set(alias, calendar);
-      console.error(`Loaded calendar "${alias}" from ${icalUrl}`);
-    } catch (error) {
-      console.error(`Failed to load calendar from ICAL_URL: ${error}`);
-    }
-  }
-
-  // Single calendar from file
-  const icalFile = process.env.ICAL_FILE;
-  if (icalFile) {
-    try {
-      const calendar = await loadCalendar(icalFile);
-      const alias = process.env.ICAL_ALIAS || 'default';
-      calendars.set(alias, calendar);
-      console.error(`Loaded calendar "${alias}" from ${icalFile}`);
-    } catch (error) {
-      console.error(`Failed to load calendar from ICAL_FILE: ${error}`);
-    }
-  }
-
-  // Multiple calendars from JSON
-  const icalCalendars = process.env.ICAL_CALENDARS;
-  if (icalCalendars) {
-    try {
-      const configs = JSON.parse(icalCalendars) as Array<{ alias: string; source: string }>;
-      for (const config of configs) {
-        try {
-          const calendar = await loadCalendar(config.source);
-          calendars.set(config.alias, calendar);
-          console.error(`Loaded calendar "${config.alias}" from ${config.source}`);
-        } catch (error) {
-          console.error(`Failed to load calendar "${config.alias}": ${error}`);
-        }
+  const prefix = 'CALENDAR_LINK';
+  const env = process.env as Record<string, string | undefined>;
+  
+  for (const [key, value] of Object.entries(env)) {
+    if (!value) continue;
+    
+    // Match CALENDAR_LINK or CALENDAR_LINK_{id}
+    if (key === prefix) {
+      // Single calendar without suffix - use "default" as id
+      try {
+        const calendar = await loadCalendar(value);
+        calendars.set('default', calendar);
+        console.error(`Loaded calendar "default" from ${value}`);
+      } catch (error) {
+        console.error(`Failed to load calendar from ${key}: ${error}`);
       }
-    } catch (error) {
-      console.error(`Failed to parse ICAL_CALENDARS: ${error}`);
+    } else if (key.startsWith(prefix + '_')) {
+      // Calendar with custom id - extract id from key
+      const calendarId = key.substring(prefix.length + 1).toLowerCase();
+      try {
+        const calendar = await loadCalendar(value);
+        calendars.set(calendarId, calendar);
+        console.error(`Loaded calendar "${calendarId}" from ${value}`);
+      } catch (error) {
+        console.error(`Failed to load calendar "${calendarId}" from ${key}: ${error}`);
+      }
     }
+  }
+  
+  if (calendars.size === 0) {
+    console.error('Warning: No calendars loaded. Set CALENDAR_LINK or CALENDAR_LINK_{id} environment variables.');
   }
 }
 

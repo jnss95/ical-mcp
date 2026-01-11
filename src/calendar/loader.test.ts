@@ -12,7 +12,6 @@ import {
   loadFromUrl, 
   loadCalendar,
   saveCalendar,
-  createCalendarFile,
 } from './loader.js';
 
 const sampleIcal = `BEGIN:VCALENDAR
@@ -237,47 +236,6 @@ describe('Calendar Loader', () => {
 
       await expect(saveCalendar(calendar))
         .rejects.toThrow('read-only');
-    });
-  });
-
-  describe('createCalendarFile', () => {
-    it('should create a new calendar file', async () => {
-      const filePath = path.join(testDir, 'new-calendar.ics');
-      
-      const calendar = await createCalendarFile(filePath, {
-        name: 'My New Calendar',
-        timezone: 'Europe/London',
-      });
-
-      expect(calendar.getSource().type).toBe('file');
-      expect(calendar.isWritable()).toBe(true);
-      
-      const metadata = calendar.getMetadata();
-      expect(metadata.name).toBe('My New Calendar');
-      expect(metadata.timezone).toBe('Europe/London');
-
-      // Verify file exists
-      const fileExists = await fs.access(filePath)
-        .then(() => true)
-        .catch(() => false);
-      expect(fileExists).toBe(true);
-    });
-
-    it('should create calendar with default options', async () => {
-      const filePath = path.join(testDir, 'default.ics');
-      
-      const calendar = await createCalendarFile(filePath);
-
-      expect(calendar.getSource().type).toBe('file');
-      expect(calendar.isWritable()).toBe(true);
-    });
-
-    it('should throw error if file already exists', async () => {
-      const filePath = path.join(testDir, 'existing.ics');
-      await fs.writeFile(filePath, sampleIcal, 'utf-8');
-
-      await expect(createCalendarFile(filePath))
-        .rejects.toThrow('already exists');
     });
   });
 });

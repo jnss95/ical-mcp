@@ -5,5 +5,4 @@ export {
   loadFromString,
   loadCalendar,
   saveCalendar,
-  createCalendarFile,
 } from './loader.js';

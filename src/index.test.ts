@@ -212,7 +212,7 @@ describe('MCP Server Integration', () => {
     });
   });
 
-  describe('Calendar Export (export_calendar)', () => {
+  describe('Calendar Export', () => {
     it('should export calendar as valid iCal string', () => {
       const exported = calendar.toString();
       
