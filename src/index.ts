@@ -767,9 +767,63 @@ function registerTools(server: McpServer): void {
 }
 
 /**
+ * Load calendars from environment variables
+ * Supports ICAL_URL, ICAL_FILE, or ICAL_CALENDARS (JSON array)
+ */
+async function loadCalendarsFromEnv(): Promise<void> {
+  // Single calendar from URL
+  const icalUrl = process.env.ICAL_URL;
+  if (icalUrl) {
+    try {
+      const calendar = await loadCalendar(icalUrl);
+      const alias = process.env.ICAL_ALIAS || 'default';
+      calendars.set(alias, calendar);
+      console.error(`Loaded calendar "${alias}" from ${icalUrl}`);
+    } catch (error) {
+      console.error(`Failed to load calendar from ICAL_URL: ${error}`);
+    }
+  }
+
+  // Single calendar from file
+  const icalFile = process.env.ICAL_FILE;
+  if (icalFile) {
+    try {
+      const calendar = await loadCalendar(icalFile);
+      const alias = process.env.ICAL_ALIAS || 'default';
+      calendars.set(alias, calendar);
+      console.error(`Loaded calendar "${alias}" from ${icalFile}`);
+    } catch (error) {
+      console.error(`Failed to load calendar from ICAL_FILE: ${error}`);
+    }
+  }
+
+  // Multiple calendars from JSON
+  const icalCalendars = process.env.ICAL_CALENDARS;
+  if (icalCalendars) {
+    try {
+      const configs = JSON.parse(icalCalendars) as Array<{ alias: string; source: string }>;
+      for (const config of configs) {
+        try {
+          const calendar = await loadCalendar(config.source);
+          calendars.set(config.alias, calendar);
+          console.error(`Loaded calendar "${config.alias}" from ${config.source}`);
+        } catch (error) {
+          console.error(`Failed to load calendar "${config.alias}": ${error}`);
+        }
+      }
+    } catch (error) {
+      console.error(`Failed to parse ICAL_CALENDARS: ${error}`);
+    }
+  }
+}
+
+/**
  * Main function to run the MCP server
  */
 async function main(): Promise<void> {
+  // Load any calendars configured via environment variables
+  await loadCalendarsFromEnv();
+
   const server = createServer();
   const transport = new StdioServerTransport();
   

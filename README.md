@@ -40,7 +40,7 @@ ical-mcp
 ### Local Development
 
 ```bash
-git clone https://github.com/jonas/ical-mcp.git
+git clone https://github.com/jnss95/ical-mcp.git
 cd ical-mcp
 npm install
 npm run build
@@ -48,6 +48,22 @@ npm start
 ```
 
 ## Configuration
+
+### Environment Variables
+
+You can pre-configure calendars using environment variables:
+
+| Variable | Description |
+|----------|-------------|
+| `ICAL_URL` | URL to an iCal calendar (http/https) |
+| `ICAL_FILE` | Path to a local .ics file |
+| `ICAL_ALIAS` | Alias for the calendar (default: "default") |
+| `ICAL_CALENDARS` | JSON array for multiple calendars |
+
+**Multiple calendars example:**
+```bash
+ICAL_CALENDARS='[{"alias":"work","source":"https://example.com/work.ics"},{"alias":"personal","source":"/path/to/personal.ics"}]'
+```
 
 ### VS Code MCP Configuration
 
@@ -59,7 +75,10 @@ Add to your VS Code settings (`.vscode/mcp.json`):
     "ical": {
       "type": "stdio",
       "command": "npx",
-      "args": ["@jonas/ical-mcp"]
+      "args": ["@jnss95/ical-mcp"],
+      "env": {
+        "ICAL_URL": "https://example.com/your-calendar.ics"
+      }
     }
   }
 }
@@ -74,7 +93,10 @@ Add to your Claude Desktop config (`~/Library/Application Support/Claude/claude_
   "mcpServers": {
     "ical": {
       "command": "npx",
-      "args": ["@jonas/ical-mcp"]
+      "args": ["@jnss95/ical-mcp"],
+      "env": {
+        "ICAL_URL": "https://example.com/your-calendar.ics"
+      }
     }
   }
 }

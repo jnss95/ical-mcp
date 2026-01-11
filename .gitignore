@@ -1,8 +1,8 @@
 # Dependency directories
 node_modules/
 
-# Build output
-build/
+# Build output is included for GitHub-based npx usage
+# build/
 
 # Test coverage
 coverage/
